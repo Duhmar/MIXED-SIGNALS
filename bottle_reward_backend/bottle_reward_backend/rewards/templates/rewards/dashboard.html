@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bottle Reward System — Admin Dashboard</title>
+    <style>
+        :root { --bg: #f4f6f9; --card: #ffffff; --primary: #1b5e20; --accent: #2e7d32; --text: #1f2937; --muted: #6b7280; --border: #e5e7eb; }
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body { margin: 0; background: var(--bg); color: var(--text); }
+        header { background: var(--primary); color: #fff; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+        header h1 { margin: 0; font-size: 1.25rem; }
+        header a { color: #fff; text-decoration: none; background: rgba(255,255,255,0.15); padding: 8px 14px; border-radius: 6px; font-size: 0.9rem; margin-left: 8px; }
+        .container { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+        .kpi-label { font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+        .kpi-value { font-size: 2rem; font-weight: 700; margin-top: 6px; color: var(--primary); }
+        .redeem-box { display: flex; gap: 10px; margin-top: 12px; }
+        .redeem-box input { flex: 1; padding: 12px; font-size: 1rem; border: 1px solid #cbd5e1; border-radius: 6px; }
+        .btn { background: var(--accent); color: #fff; border: none; padding: 12px 20px; border-radius: 6px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; }
+        .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+        .alert { padding: 12px 16px; border-radius: 6px; margin-top: 14px; font-weight: 500; }
+        .alert-success { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.92rem; }
+        th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+        th { background: #f9fafb; color: var(--muted); font-weight: 600; }
+        .badge { padding: 4px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+        .badge-UNCLAIMED { background: #fef3c7; color: #92400e; }
+        .badge-REDEEMED { background: #dcfce7; color: #166534; }
+        .badge-VOID, .badge-EXPIRED { background: #fee2e2; color: #991b1b; }
+        .section-header { display: flex; justify-content: space-between; align-items: center; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Bottle Reward System — Group 6 Admin</h1>
+        <div>
+            <a href="/admin/rewards/pointrate/">Edit Point Rates</a>
+            <a href="/admin/">Django Admin</a>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="grid">
+            <div class="card">
+                <div class="kpi-label">Total Bottles Collected</div>
+                <div class="kpi-value">{{ total_bottles }}</div>
+            </div>
+            <div class="card">
+                <div class="kpi-label">Total Points Issued</div>
+                <div class="kpi-value">{{ total_issued }}</div>
+            </div>
+            <div class="card">
+                <div class="kpi-label">Points Redeemed</div>
+                <div class="kpi-value">{{ total_redeemed }}</div>
+            </div>
+            <div class="card">
+                <div class="kpi-label">Unclaimed Balance</div>
+                <div class="kpi-value">{{ unclaimed_points }}</div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 24px;">
+            <h2 style="margin: 0 0 6px 0; font-size: 1.1rem;">Verify &amp; Redeem QR Receipt</h2>
+            <p style="margin: 0; color: var(--muted); font-size: 0.9rem;">Scan a student's printed QR receipt with a USB scanner or paste its payload string below.</p>
+            <form method="post" class="redeem-box">
+                {% csrf_token %}
+                <input type="text" name="qr_payload" placeholder="e.g., BRS-20261202-A1B2|15|9f8e7d6c5b4a3210" autofocus required>
+                <button type="submit" class="btn">Verify &amp; Claim</button>
+            </form>
+
+            {% if redemption_result %}
+                {% if redemption_result.valid %}
+                    <div class="alert alert-success">
+                        Valid Receipt ({{ redemption_result.receipt_code }}): Redeemed {{ redemption_result.points_redeemed }} points!
+                    </div>
+                {% else %}
+                    <div class="alert alert-error">
+                        Rejected: {{ redemption_result.error }}
+                    </div>
+                {% endif %}
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <div class="section-header">
+                <h2 style="margin: 0; font-size: 1.1rem;">Recent QR Transactions</h2>
+                <a href="{% url 'export_csv' %}" class="btn btn-outline">Export CSV</a>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Receipt Code</th>
+                        <th>Student ID</th>
+                        <th>Bottles</th>
+                        <th>Points</th>
+                        <th>Status</th>
+                        <th>Issued At</th>
+                        <th>Redeemed By</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in recent_receipts %}
+                    <tr>
+                        <td><strong>{{ r.receipt_code }}</strong></td>
+                        <td>{{ r.transaction.student_id_number|default:"Anonymous" }}</td>
+                        <td>{{ r.transaction.total_items }}</td>
+                        <td>{{ r.points_value }} pts</td>
+                        <td><span class="badge badge-{{ r.status }}">{{ r.status }}</span></td>
+                        <td>{{ r.issued_at|date:"M d, Y H:i" }}</td>
+                        <td>{{ r.redeemed_by|default:"—" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; color: var(--muted); padding: 20px;">No transactions recorded yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</body>
+</html>
